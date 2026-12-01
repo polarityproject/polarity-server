@@ -40,13 +40,14 @@
 namespace sfv::lobby {
 
 constexpr uint32_t kMagic = 0x4E564653; // "SFVN"
-constexpr uint16_t kProtocol = 17;      // 7: names up to 96 bytes of UTF-8; 8: the match list for spectators; 9: the stage lock;
+constexpr uint16_t kProtocol = 18;      // 7: names up to 96 bytes of UTF-8; 8: the match list for spectators; 9: the stage lock;
                                         // 11: whether each side sends desync reports; 13: each player's character version;
                                         // 14: the rooms branch (0.3.0-rooms.N), so its builds and 0.2.x refuse each other
                                         // (12 was its number before main took 13; a main bump past 13 takes 15): the seat
                                         // token in Hello; 16: the rooms branch's room titles (SFV's lounge comments, the
                                         // keeper's room request and public list; 15 stays main's next); 17: no frozen-state
-                                        // copy (types 6-8 and Loaded's reconciled flag gone)
+                                        // copy (types 6-8 and Loaded's reconciled flag gone); 18: one player's Start skips
+                                        // the presentation (sim 14)
 // Message size limits: under Weyvelength's 1024-byte datagrams.
 constexpr size_t kInputsPerMessage = 60;
 // The session's matches a host keeps for spectators (streams and starting

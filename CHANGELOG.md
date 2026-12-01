@@ -8,6 +8,12 @@ must match the mod's (see the README). Newest first; the format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The keeper serves lobby protocol 18, for Polarity 0.4.5. Players still on
+  0.4.4 see "Update needed" in Custom Rooms until they update, so deploy it
+  when 0.4.5 is published.
+
 ### Removed
 
 - The systemd install (`deploy/install.sh` and its units, the keeper's

@@ -1,1 +1,1 @@
-polarity-keeper sources from polarity-client 542a9d6, 2026-11-22 14:59
+polarity-keeper sources from polarity-client f32c2ae, 2026-12-01 10:22
