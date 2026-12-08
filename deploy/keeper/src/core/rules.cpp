@@ -18,6 +18,7 @@ bool StaysLimitAllowed(int n) { return n == 0 || n == 3 || n == 5; }
 } // namespace
 
 std::string FormatRules(const Rules& r) {
+    if (r.training) return "r" + std::to_string(kTrainingRulesVersion) + " tr";
     std::string out = "r" + std::to_string(kRulesVersion) + " ft" + std::to_string(r.firstTo) + " bo" + std::to_string(r.bestOf) +
                       " t" + std::to_string(r.timer) + " ";
     switch (r.rotation) {
@@ -44,7 +45,17 @@ bool ParseRules(std::string_view text, Rules* out, std::string* error) {
     if (words.empty() || words[0].size() < 2 || words[0][0] != 'r') return fail("not rules");
     int version = 0;
     if (!Number(words[0].substr(1), &version)) return fail("not rules");
-    if (version != kRulesVersion) return fail("rules version " + std::to_string(version) + " (this build reads " + std::to_string(kRulesVersion) + ")");
+    if (version == kTrainingRulesVersion) {
+        if (words.size() != 2 || words[1] != "tr") return fail("training rules: expected \"r2 tr\"");
+        Rules r;
+        r.training = true;
+        *out = r;
+        return true;
+    }
+    if (version != kRulesVersion) {
+        return fail("rules version " + std::to_string(version) + " (this build reads " + std::to_string(kRulesVersion) + " and " +
+                    std::to_string(kTrainingRulesVersion) + ")");
+    }
     Rules r;
     bool firstTo = false, bestOf = false, timer = false, rotation = false;
     for (size_t i = 1; i < words.size(); i++) {

@@ -96,6 +96,7 @@ private:
         std::string chara;    // member data `ch`, for the list's faces
         std::string country;  // member data `@cc`, set by the rooms server from the address: for the rooms API
         std::string version;  // member data `ver`: their Polarity version
+        std::string net;      // member data `net`: "w" wired, "f" Wi-Fi, "u" unknown
     };
 
     struct Outgoing {

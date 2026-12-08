@@ -15,12 +15,14 @@
 // the match list and the input streams with the same window and resends as
 // the host's. A viewer far behind plays every
 // game of the set: the relay keeps them after the host leaves, and says Bye
-// once the viewer has seen the last one.
+// once the viewer has seen the last one. Online Training's recordings
+// (Records) go to each viewer until it streams the game.
 //
 // No game, no transport: the keeper feeds it decoded messages and sends what
 // it hands back (tests drive it the same way).
 
 #include "core/lobby.h"
+#include "core/lobby_records.h"
 
 #include <cstdint>
 #include <functional>
@@ -91,6 +93,7 @@ private:
         std::map<uint32_t, lobby::FrameRecord> ahead; // beyond, arrived out of order
         bool listed = false;                          // in the host's match list
         lobby::MatchEntry entry;                      // as the host's list last said
+        lobby::RecordsAssembly records[kNumPlayers];  // online Training's recordings
     };
 
     struct Viewer {
@@ -112,6 +115,7 @@ private:
         bool inSelect = false; // shown the players' select screen (until they leave it)
         int byes = 0;
         int64_t byeMs = 0;
+        uint16_t recordsNext[kNumPlayers] = {}; // the next Records slice of each set
     };
 
     void Log(const std::string& line) const;
@@ -128,6 +132,7 @@ private:
     void StepViewers(int64_t nowMs);
     void Stream(int64_t nowMs);
     void SendList(int64_t nowMs, uint64_t only = 0); // only: to that viewer alone
+    void SendRecords(uint64_t id, Viewer& v, const Game& g);
     bool ViewerDone(const Viewer& v) const;
     const Game* LastPlayed() const;
     void CheckDecided();

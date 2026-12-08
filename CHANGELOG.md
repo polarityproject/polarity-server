@@ -8,8 +8,22 @@ must match the mod's (see the README). Newest first; the format follows
 
 ## [Unreleased]
 
+### Added
+
+- Wired-only rooms. The keeper makes one only for a member whose `net`
+  member data says wired, writes `wired` = 1 in its data and adds `|w` to
+  its listing.
+- Training tables (rules version 2, `r2 tr`): no sets and no rotation. When
+  a player leaves, the other keeps the seat. `sfvr_keeper_sets_total` counts
+  them as `end="training"`.
+
 ### Changed
 
+- The keeper serves lobby protocol 19, for the Polarity release after
+  0.4.5. Players still on 0.4.5 see "Update needed" in Custom Rooms until
+  they update, so deploy it when that release is published.
+- The keeper builds `lobby_records.cpp` and `state.cpp`, which the
+  spectator relay needs for online Training's recordings.
 - The keeper serves lobby protocol 18, for Polarity 0.4.5. Players still on
   0.4.4 see "Update needed" in Custom Rooms until they update, so deploy it
   when 0.4.5 is published.

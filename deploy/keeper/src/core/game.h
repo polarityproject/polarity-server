@@ -128,6 +128,10 @@ public:
     // resimulated after a load; the game should skip audio and effects then.
     virtual void Advance(const FrameInputs& inputs, bool rollingBack) = 0;
 
+    // Before Advance: whether every player's input for the tick is known, so no
+    // rollback will run it again. Ticks outside a netplay session are.
+    virtual void SetTickConfirmed(bool confirmed) { (void)confirmed; }
+
     // Called after the region memory has been written back for `frame`, for
     // fix-ups that a plain memcpy cannot do (the game's post-restore callbacks).
     virtual void OnStateLoaded(int frame) { (void)frame; }

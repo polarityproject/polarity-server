@@ -46,6 +46,8 @@ constexpr const char* kOwner = "owner";   // the owner's member id
 constexpr const char* kTitle = "title";   // the room's title (FormatTitle)
 constexpr const char* kPublic = "pub";    // "1" listed in the lobby, "0" by code only
 constexpr const char* kTables = "tables"; // 1..kMaxTables
+// "1": players on Wi-Fi stay out (a wired or an unknown connection joins).
+constexpr const char* kWiredOnly = "wired";
 // t0..t7: each table's rules (FormatRules).
 std::string TableKey(int table);
 // Member data.
@@ -97,7 +99,8 @@ std::string TitleText(const RoomTitle& title);          // in English with the n
 
 // --- requests (member data `rq`) ---
 // "<seq>:<kind>[:<arg>]..."; args hold no ':'.
-//   room:<tables>:<public 0|1>:<title>    create a custom room (FormatTitle);
+//   room:<tables>:<public 0|1>:<title>[:w] create a custom room (FormatTitle;
+//                                         w: wired only, from a wired maker);
 //                                         answered with its code (the requester
 //                                         is its owner)
 struct Request {
@@ -113,6 +116,7 @@ struct RoomSettings {
     int tables = kDefaultTables;
     bool isPublic = true;
     RoomTitle title;
+    bool wiredOnly = false;
 };
 
 Request RoomRequest(uint32_t seq, const RoomSettings& settings);
@@ -146,6 +150,7 @@ struct ListedRoom {
     std::string rules;              // the first table's (FormatRules)
     std::vector<std::string> faces; // up to six character codes of members
     std::string version;            // the room's Polarity version ("" from a keeper before versions)
+    bool wiredOnly = false;         // players on Wi-Fi stay out (kWiredOnly)
 
     // Every member, in join order, for the rooms API only (FormatRoomListJson;
     // the lobby's keys have no room for them).
@@ -182,7 +187,7 @@ void SortRoomList(std::vector<ListedRoom>* rooms);
 // server itself: anyone connected lists them (ListRooms) without joining a
 // room. The keeper, as each room's host, sets four listing slots:
 constexpr const char* kListingKind = "k";  // "c<protocol>/<version>": what players filter on
-constexpr const char* kListingRoom = "a";  // "<title>|<members>|<tables>|<open seats>|<rules>|<faces>"
+constexpr const char* kListingRoom = "a";  // "<title>|<members>|<tables>|<open seats>|<rules>|<faces>[|w]" (w: wired only)
 constexpr const char* kListingOwner = "o"; // "<country>|<owner's name>"
 constexpr const char* kListingSig = "s";   // the keeper's signature (base64) of ListingMessage
 // The desk (the lobby channel, joined only to ask the keeper for something)

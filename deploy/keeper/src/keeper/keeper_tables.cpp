@@ -198,7 +198,15 @@ void Keeper::TableRequest(Room& room, Member& m, const Request& r, int64_t nowMs
     } else if (r.kind == "forfeit" && t && r.args.size() == 2 &&
                (t->s.phase == TablePhase::Playing || t->s.phase == TablePhase::Connecting)) {
         const int seat = std::atoi(r.args[1].c_str());
-        if (seatOf(*t) >= 0 && (seat == 0 || seat == 1) && t->s.seat[0] && t->s.seat[1]) {
+        if (seatOf(*t) >= 0 && (seat == 0 || seat == 1) && t->s.seat[0] && t->s.seat[1] && t->setRules.training) {
+            // Training has no sets: whoever left stands, the other keeps the seat.
+            const uint32_t leaver = t->s.seat[seat];
+            LeaveTable(leaver, &t->s, &t->queue);
+            t->s.watch.clear();
+            stats_.sets["training"]++;
+            Log("keeper: room %s: table %d: %u left the Training session", room.code.c_str(), index + 1, leaver);
+            Fill(room, *t, nowMs);
+        } else if (seatOf(*t) >= 0 && (seat == 0 || seat == 1) && t->s.seat[0] && t->s.seat[1]) {
             const uint32_t leaver = t->s.seat[seat];
             const uint8_t games[2] = {t->s.wins[0], t->s.wins[1]};
             ApplySetResult(t->setRules, 1 - seat, games, &t->s, &t->queue);

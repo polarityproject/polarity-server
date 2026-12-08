@@ -57,6 +57,8 @@ void Keeper::OnInRoom(Room& room, const std::string& code, int64_t nowMs) {
         OnJoined(room, ids[i], Str(name, len), nowMs);
         const char* chara = weyve_member_data(c, ids[i], "ch", &len);
         if (chara) room.members[ids[i]].chara = Str(chara, len).substr(0, 3);
+        const char* net = weyve_member_data(c, ids[i], "net", &len);
+        if (net) room.members[ids[i]].net = Str(net, len).substr(0, 1);
     }
     if (room.kind == Kind::Lobby) {
         Log("keeper: lobby channel %s (%s, %zu members)", code.c_str(), room.host ? "host" : "waiting for host",
@@ -64,8 +66,9 @@ void Keeper::OnInRoom(Room& room, const std::string& code, int64_t nowMs) {
     } else {
         if (room.reclaimed) ReadBackCustom(room);
         if (room.closing) return;
-        Log("keeper: custom room %s, %s, %d tables, %s (%s)", code.c_str(), FormatTitle(room.settings.title).c_str(),
-            room.settings.tables, room.settings.isPublic ? "public" : "private", room.host ? "host" : "waiting for host");
+        Log("keeper: custom room %s, %s, %d tables, %s%s (%s)", code.c_str(), FormatTitle(room.settings.title).c_str(),
+            room.settings.tables, room.settings.isPublic ? "public" : "private", room.settings.wiredOnly ? ", wired only" : "",
+            room.host ? "host" : "waiting for host");
         if (room.requester && lobby_) {
             Answer(*lobby_, room.requester, {room.requestSeq, "room", true, code}, nowMs);
             room.requester = 0;
@@ -88,6 +91,7 @@ void Keeper::ReadBackCustom(Room& room) {
     }
     room.settings.tables = std::clamp(std::atoi(data(kTables).c_str()), 1, kMaxTables);
     room.settings.isPublic = data(kPublic) == "1";
+    room.settings.wiredOnly = data(kWiredOnly) == "1";
     room.version = data(kVersion).substr(0, kVersionMax);
     if (!ParseTitle(data(kTitle), &room.settings.title)) room.settings.title = RoomTitle{};
     room.owner = static_cast<uint32_t>(std::strtoul(data(kOwner).c_str(), nullptr, 10));
@@ -115,6 +119,7 @@ void Keeper::SetUpAsHost(Room& room, int64_t nowMs) {
         WriteData(room, kTitle, FormatTitle(room.settings.title));
         if (!room.version.empty()) WriteData(room, kVersion, room.version);
         WriteData(room, kPublic, room.settings.isPublic ? "1" : "0");
+        WriteData(room, kWiredOnly, room.settings.wiredOnly ? "1" : "0");
         WriteData(room, kTables, std::to_string(room.settings.tables));
         for (int t = 0; t < room.settings.tables; t++) {
             uint32_t len = 0;
@@ -194,6 +199,8 @@ void Keeper::OnMemberData(Room& room, uint32_t id, const std::string& key, const
         const bool ok = value.size() == 2 && std::isupper(static_cast<unsigned char>(value[0])) &&
                         std::isupper(static_cast<unsigned char>(value[1]));
         m.country = ok ? value : std::string();
+    } else if (key == "net") {
+        m.net = value.substr(0, 1);
     } else if (key == kVersion) {
         m.version = value.substr(0, kVersionMax);
         if (room.kind == Kind::Custom && !room.version.empty() && !m.version.empty() && m.version != room.version)
@@ -239,6 +246,10 @@ void Keeper::OnRequest(Room& room, Member& m, const Request& request, int64_t no
             Answer(room, m.id, {request.seq, "room", false, "the server has too many rooms; try again later"}, nowMs);
             return;
         }
+        if (settings.wiredOnly && m.net != "w") {
+            Answer(room, m.id, {request.seq, "room", false, "a wired-only room needs a wired connection"}, nowMs);
+            return;
+        }
         m.lastRoomAskMs = nowMs;
         auto r = std::make_unique<Room>();
         r->kind = Kind::Custom;
@@ -248,8 +259,9 @@ void Keeper::OnRequest(Room& room, Member& m, const Request& request, int64_t no
         r->requester = m.id;
         r->requestSeq = request.seq;
         r->createdMs = nowMs;
-        Log("keeper: %s (%u) asks for a room: %s, %d tables, %s, Polarity %s", m.name.c_str(), m.id, FormatTitle(settings.title).c_str(),
-            settings.tables, settings.isPublic ? "public" : "private", m.version.empty() ? "?" : m.version.c_str());
+        Log("keeper: %s (%u) asks for a room: %s, %d tables, %s%s, Polarity %s", m.name.c_str(), m.id, FormatTitle(settings.title).c_str(),
+            settings.tables, settings.isPublic ? "public" : "private", settings.wiredOnly ? ", wired only" : "",
+            m.version.empty() ? "?" : m.version.c_str());
         Ask(r->connecting, r->connectAskedMs, nowMs);
         stats_.roomsAsked++;
         rooms_.push_back(std::move(r));

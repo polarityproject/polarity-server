@@ -87,6 +87,7 @@ std::vector<ListedRoom> Keeper::PublicList() const {
         ListedRoom l;
         l.code = r->code;
         l.title = r->settings.title;
+        l.wiredOnly = r->settings.wiredOnly;
         l.version = r->version;
         const auto owner = r->members.find(r->owner);
         l.owner = owner != r->members.end() ? ShownName(*r, r->owner) : std::string();
@@ -228,8 +229,8 @@ std::string Keeper::MetricsText() {
     line("sfvr_keeper_calls_total", "", static_cast<double>(stats_.calls));
     head("sfvr_keeper_calls_lapsed_total", "counter", "Players who let a call lapse.");
     line("sfvr_keeper_calls_lapsed_total", "", static_cast<double>(stats_.callsLapsed));
-    head("sfvr_keeper_sets_total", "counter", "Table sets ended, by how: result, forfeit, again (played on), unfinished.");
-    for (const char* how : {"result", "forfeit", "again", "unfinished"}) {
+    head("sfvr_keeper_sets_total", "counter", "Table sets ended, by how: result, forfeit, again (played on), unfinished, training (a player left).");
+    for (const char* how : {"result", "forfeit", "again", "unfinished", "training"}) {
         const auto it = stats_.sets.find(how);
         line("sfvr_keeper_sets_total", std::string("end=\"") + how + "\"", it != stats_.sets.end() ? static_cast<double>(it->second) : 0.0);
     }

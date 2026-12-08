@@ -67,7 +67,9 @@ add_executable(polarity-keeper
   ${POLARITY_ROOT}/src/core/keeper_protocol.cpp
   ${POLARITY_ROOT}/src/core/keeper_words.cpp
   ${POLARITY_ROOT}/src/core/lobby.cpp
+  ${POLARITY_ROOT}/src/core/lobby_records.cpp
   ${POLARITY_ROOT}/src/core/spectate_relay.cpp
+  ${POLARITY_ROOT}/src/core/state.cpp
   ${POLARITY_ROOT}/src/core/rules.cpp)
 target_include_directories(polarity-keeper PRIVATE ${POLARITY_ROOT}/src)
 target_link_libraries(polarity-keeper PRIVATE weyvelength_client OpenSSL::Crypto Threads::Threads)

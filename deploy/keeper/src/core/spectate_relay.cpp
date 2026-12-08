@@ -28,6 +28,7 @@ constexpr int64_t kLongAgoMs = -1000000;
 constexpr int kByesSent = 3;
 constexpr int64_t kByeEveryMs = 500;
 constexpr int64_t kDoneGraceMs = 5000;
+constexpr uint16_t kRecordsPerBeat = 16;
 
 uint32_t Now32(int64_t ms) { return static_cast<uint32_t>(ms); }
 
@@ -134,6 +135,11 @@ void SpectateRelay::FromHost(const lobby::Message& m, int64_t nowMs) {
             break;
         case lobby::Type::Matches:
             OnHostList(m);
+            break;
+        case lobby::Type::Records:
+            if (m.matchId && GameOf(m.matchId).records[m.recordsOf].Add(m)) {
+                Log("relay: game " + std::to_string(IndexOf(m.matchId) + 1) + " has P" + std::to_string(m.recordsOf + 1) + "'s recordings");
+            }
             break;
         case lobby::Type::Bye:
             byeText_ = m.text;
@@ -458,6 +464,7 @@ void SpectateRelay::StepViewers(int64_t nowMs) {
         if (const Game* g = Find(v.match); g && !v.streaming) {
             if (g->hasLoaded) Down(id, g->loaded);
         }
+        if (const Game* g = Find(v.match ? v.match : live_); g && !v.streaming) SendRecords(id, v, *g);
         if (ViewerDone(v) || (hostLeft_ && nowMs - hostGoneMs_ > kKeepAfterHostMs)) {
             if (v.byes < kByesSent && nowMs - v.byeMs >= kByeEveryMs) {
                 lobby::Message bye;
@@ -476,6 +483,18 @@ void SpectateRelay::StepViewers(int64_t nowMs) {
     if (nowMs - listMs_ >= kListEveryMs) {
         listMs_ = nowMs;
         SendList(nowMs);
+    }
+}
+
+void SpectateRelay::SendRecords(uint64_t id, Viewer& v, const Game& g) {
+    for (uint8_t p = 0; p < kNumPlayers; p++) {
+        const lobby::RecordsAssembly& set = g.records[p];
+        if (!set.Whole()) continue;
+        const uint16_t parts = lobby::RecordsParts(set.Bytes().size());
+        for (uint16_t i = 0; i < std::min(parts, kRecordsPerBeat); i++) {
+            v.recordsNext[p] = static_cast<uint16_t>(v.recordsNext[p] % parts);
+            Down(id, lobby::RecordsSlice(set.Bytes(), set.Crc(), p, g.id, v.recordsNext[p]++));
+        }
     }
 }
 

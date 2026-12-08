@@ -119,6 +119,8 @@ void PutSeat(Out& o, const Seat& s, bool withName) {
     o.Put(s.screen);
     o.Put(s.row);
     o.Put(s.hover);
+    o.Put(s.recordsCrc);
+    o.Put(s.recordsHave);
 }
 
 Seat GetSeat(In& in, bool withName) {
@@ -138,6 +140,8 @@ Seat GetSeat(In& in, bool withName) {
     s.screen = in.Get<uint8_t>();
     s.row = in.Get<uint8_t>();
     s.hover = in.Get<uint32_t>();
+    s.recordsCrc = in.Get<uint32_t>();
+    s.recordsHave = in.Get<uint32_t>();
     return s;
 }
 
@@ -237,6 +241,17 @@ std::vector<uint8_t> Encode(const Message& m) {
             PutName(o, m.text, kMaxText);
             o.Put(static_cast<uint8_t>(m.forfeit));
             break;
+        case Type::Records: {
+            const size_t n = std::min(m.data.size(), kRecordsPerMessage);
+            o.Put(m.recordsCrc);
+            o.Put(m.part);
+            o.Put(m.parts);
+            o.Put(m.recordsOf);
+            o.Put(m.matchId);
+            o.Put(static_cast<uint16_t>(n));
+            o.b.insert(o.b.end(), m.data.begin(), m.data.begin() + static_cast<std::ptrdiff_t>(n));
+            break;
+        }
     }
     return std::move(o.b);
 }
@@ -340,6 +355,19 @@ std::optional<Message> Decode(const uint8_t* data, size_t len) {
             m.text = GetName(in, kMaxText);
             m.forfeit = in.Get<uint8_t>() != 0;
             break;
+        case Type::Records: {
+            m.recordsCrc = in.Get<uint32_t>();
+            m.part = in.Get<uint16_t>();
+            m.parts = in.Get<uint16_t>();
+            m.recordsOf = in.Get<uint8_t>();
+            m.matchId = in.Get<uint64_t>();
+            const uint16_t n = in.Get<uint16_t>();
+            if (n > kRecordsPerMessage || m.parts == 0 || m.parts > kMostRecordSlices || m.part >= m.parts || m.recordsOf >= kNumPlayers) {
+                return std::nullopt;
+            }
+            for (uint16_t i = 0; i < n && in.ok; i++) m.data.push_back(in.Get<uint8_t>());
+            break;
+        }
         default:
             return std::nullopt;
     }

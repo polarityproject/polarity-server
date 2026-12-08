@@ -21,6 +21,10 @@
 //   host -> spec     Inputs        confirmed inputs of both players, with the
 //                                  host's checksum of each frame
 //   spec -> host     InputsAck     the next frame the spectator needs
+//   player -> player Records       online Training: a player's recordings for
+//   host -> spec                   the dummy's character, in slices, until the
+//                                  other side's seat says it holds them (the
+//                                  host sends both players' to spectators)
 //   all              Bye           leaving
 //
 // PlayerState and SessionState are sent every 250 ms whatever changed (they
@@ -40,16 +44,20 @@
 namespace sfv::lobby {
 
 constexpr uint32_t kMagic = 0x4E564653; // "SFVN"
-constexpr uint16_t kProtocol = 18;      // 7: names up to 96 bytes of UTF-8; 8: the match list for spectators; 9: the stage lock;
+constexpr uint16_t kProtocol = 19;      // 7: names up to 96 bytes of UTF-8; 8: the match list for spectators; 9: the stage lock;
                                         // 11: whether each side sends desync reports; 13: each player's character version;
                                         // 14: the rooms branch (0.3.0-rooms.N), so its builds and 0.2.x refuse each other
                                         // (12 was its number before main took 13; a main bump past 13 takes 15): the seat
                                         // token in Hello; 16: the rooms branch's room titles (SFV's lounge comments, the
                                         // keeper's room request and public list; 15 stays main's next); 17: no frozen-state
                                         // copy (types 6-8 and Loaded's reconciled flag gone); 18: one player's Start skips
-                                        // the presentation (sim 14)
+                                        // the presentation (sim 14); 19: online Training's recordings (Records,
+                                        // the seats' records CRCs)
 // Message size limits: under Weyvelength's 1024-byte datagrams.
 constexpr size_t kInputsPerMessage = 60;
+// Bytes of a Records slice, and the most slices a set may take.
+constexpr size_t kRecordsPerMessage = 800;
+constexpr size_t kMostRecordSlices = 1400;
 // The session's matches a host keeps for spectators (streams and starting
 // checksums): a table's set of first to 20 has up to 39 games, and a late viewer
 // starts at its first (M5). The list goes out in slices of
@@ -75,6 +83,7 @@ enum class Type : uint8_t {
     Inputs = 12,
     InputsAck = 13,
     Matches = 14,
+    Records = 15,
 };
 enum class RejectReason : uint8_t {
     WrongCode = 1,
@@ -118,6 +127,10 @@ struct Seat {
     uint8_t screen = 0;
     uint8_t row = 0;
     uint32_t hover = 0;
+    // Online Training: the CRC of the player's own recordings for the dummy's
+    // character, and of the other player's ones it holds whole (0: none).
+    uint32_t recordsCrc = 0;
+    uint32_t recordsHave = 0;
 };
 
 // A match of the session a spectator can watch (Matches, oldest first).
@@ -167,7 +180,7 @@ struct Message {
     MatchSetup setup;
     uint8_t inputDelay = 2; // Welcome: the host's own (each player keeps its own)
     uint8_t predictionWindow = 8;
-    // Welcome, Loaded, SessionState (the current or last match), Inputs, InputsAck
+    // Welcome, Loaded, SessionState (the current or last match), Inputs, InputsAck, Records
     uint64_t matchId = 0;
     // Loaded
     uint32_t stateChecksum = 0;
@@ -189,6 +202,12 @@ struct Message {
     // before M5 sent the whole list (sliceAt 0, sliceOf its size).
     std::vector<MatchEntry> matches;
     uint8_t sliceAt = 0, sliceOf = 0;
+    // Records: slice `part` of `parts` of player `recordsOf`'s set for match
+    // `matchId`, whose CRC is `recordsCrc`
+    std::vector<uint8_t> data;
+    uint16_t part = 0, parts = 0;
+    uint32_t recordsCrc = 0;
+    uint8_t recordsOf = 0;
     // Reject
     RejectReason reason = RejectReason::WrongCode;
 };

@@ -13,9 +13,14 @@
 //   wsN   rotation: winner stays, at most N sets in a row (0: no limit);
 //   lsN   loser stays, the same; rr: round robin
 //
-// No stage rule (the stage is P1's preferred one), no input delay cap and no
-// spectator switch (user, 2026-11-02). A later version adds fields; a build
-// refuses rules of a version it does not know rather than guess.
+// A Training table (online Training, docs/online-training.md) is version 2:
+//
+//   "r2 tr"
+//
+// Versus tables stay version 1, so a keeper that reads only version 1 keeps
+// them. No stage rule (the stage is P1's preferred one), no input delay cap
+// and no spectator switch (user, 2026-11-02). A later version adds fields; a
+// build refuses rules of a version it does not know rather than guess.
 
 #include <cstdint>
 #include <string>
@@ -33,10 +38,11 @@ struct Rules {
     uint8_t timer = 99;  // seconds
     Rotation rotation = Rotation::WinnerStays;
     uint8_t staysLimit = 3; // sets in a row for whoever stays (0: no limit); not used with round robin
+    bool training = false;  // the table plays online Training: no sets, no rotation
     bool operator==(const Rules&) const = default;
 };
 
-constexpr int kRulesVersion = 1;
+constexpr int kRulesVersion = 1, kTrainingRulesVersion = 2;
 
 std::string FormatRules(const Rules& rules);
 // False (and why) for text that is not rules this build knows: another
